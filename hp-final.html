@@ -1,0 +1,358 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Honors Physics: finals</title>
+<!-- The two finals pages use this file: hp-final.html?unit=fall and hp-final.html?unit=spring -->
+<!-- One page for every unit. Add the unit number to the address: hp-unit.html?unit=7 -->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nunito+Sans:wght@400;600;700;800&display=swap">
+<style>
+:root{--navy:#071338;--deep:#102a6e;--blue:#1f4fbf;--ink:#0c1733;--mute:#4c5876;--line:#c9d1e0}
+*{box-sizing:border-box;margin:0}
+body{font-family:"Nunito Sans","Avenir Next",Avenir,"Segoe UI",sans-serif;color:var(--ink);font-size:16px;line-height:1.45;-webkit-font-smoothing:antialiased}
+.top{display:flex;flex-wrap:wrap;gap:2px 18px;align-items:baseline;padding:0 0 10px;color:var(--mute)}
+.top b{color:var(--deep);font-size:18px;font-weight:800}
+table{width:100%;border-collapse:collapse}
+th{background:var(--deep);color:#fff;text-align:left;padding:9px 12px;font-weight:700}
+td{padding:9px 12px;vertical-align:top;border-bottom:1px solid var(--line);overflow-wrap:anywhere}
+.d{width:104px;white-space:nowrap}.h{width:37%}
+.d b,.due b{font-weight:800}
+.d span{display:block;color:var(--mute);font-size:14px}
+.off td{background:#eef2f8;color:var(--mute);font-style:italic}.off .d b{font-weight:700}
+.now td{background:#dfeafc;border-bottom-color:#a9c4f2}.now .d{box-shadow:inset 5px 0 0 var(--blue)}.now .d span{color:var(--blue);font-weight:800}
+.p+.p,.p+.due,.due+.due{margin-top:4px}.note{font-size:14px;color:var(--mute);font-weight:700}
+.tag{display:inline-block;margin-left:8px;padding:1px 8px;font-size:13px;font-weight:800;color:#fff;background:var(--blue)}.tag.Test,.tag.Final{background:var(--navy)}.tag.Lab{background:#1b6fa8}.tag.Game,.tag.Due{background:#102a6e}
+a{color:var(--blue);font-weight:700;text-underline-offset:2px}
+.big td{background:#dfeafc}.big strong{color:var(--deep);font-weight:800}
+.facts{display:grid;grid-template-columns:1.4fr 1fr 1fr 1fr;background:var(--navy);color:#fff}
+.f{padding:18px 16px 20px 18px;border-top:5px solid #3f9ad4;min-width:0}.f0{border-top-color:#e0a514}.f+.f{border-left:1px solid #24376f}
+.f b{display:block;font-size:36px;line-height:1.1;font-weight:400;letter-spacing:-.5px;white-space:nowrap}
+.f strong{display:block;font-size:17px;margin-top:8px}.f span{display:block;font-size:14.5px;line-height:1.35;color:#c6d0ec;margin-top:2px}
+@media(max-width:640px){.facts{grid-template-columns:1fr 1fr}.f b{font-size:28px}.f2{border-left:0!important}.f1,.f0{border-bottom:0}}
+.msg{padding:18px;background:#eef2f8;color:var(--ink)}
+@media(max-width:560px){table,tbody,tr,td{display:block;width:auto}thead{position:absolute;left:-9999px}tr{border-bottom:1px solid var(--line);padding:0}td{border:0;padding:3px 12px}td.d,td.h{width:auto}td.d{padding-top:11px}.off td.h{display:none}.off td{padding-bottom:10px}.off td.d{padding-bottom:0}td.d span{display:inline;margin-left:8px}td:last-child{padding-bottom:12px}td.h:not(:empty)::before{content:"Homework";display:block;font-size:14px;font-weight:800;color:var(--deep);margin-top:4px}}
+</style>
+</head>
+<body>
+<div id="box"><p class="msg">Loading the schedule...</p></div>
+<script>
+/* Reads the same Google Sheet as the weekly cards on the home page.
+   How each unit finds its days:
+   - It starts on the day whose CW has "Unit 7:" in it.
+   - It ends the day before the next unit starts, or the day before finals review.
+   - To choose the days yourself, add a column named Unit to the Sheet and type the unit number beside each day. */
+const SHEET = (String(window.SHEET_LINK || '').match(/\/d\/([\w-]{20,})/) || [])[1] || '1zKveXKoxYhx09GEC8dBB_J3W8wamuoBl7ihffGZriKs';
+const TABS = ['HP Fall Calendar', 'HP Spring Calendar'];
+const REFRESH_MINUTES = 5;
+const Q = new URLSearchParams(location.search), UNIT = parseInt(Q.get('unit'), 10) || 0;
+/* hp-unit.html?unit=fall and ?unit=spring show the finals days. Add &show=facts for the row of key facts. */
+const FINAL = /^(fall|spring)$/i.test(Q.get('unit') || '') ? Q.get('unit').toLowerCase() : 'spring', FACTS = Q.get('show') === 'facts';
+const PERIOD = 1, FACT_TILES = [['50', 'questions', 'On Canvas, in LockDown Browser'], ['100', 'minutes', 'About 2 minutes a question'], ['200', 'points', 'In the Tests group']];
+/* A saved copy of the 2026-27 calendar. It shows only when the Sheet can't be reached. */
+const SAVED = [
+[[2026, 7, 10], "Unit 1: Course Intro, Safety, Paper Bridge Icebreaker", "Sign syllabus"],
+[[2026, 7, 11], "Lab: The Physics 500 (outdoor activity)", "Work on lab"],
+[[2026, 7, 12], "Lab Data Analysis, Significant Figures", "Sig fig practice: https://chemquiz.net/sig/"],
+[[2026, 7, 13], "Dimensional Analysis, Unit Conversions", ""],
+[[2026, 7, 14], "Graphing Data, Percent Error", "Lab due"],
+[[2026, 7, 17], "Lab: Making Measurements and Density / Get Books", "Lab due"],
+[[2026, 7, 18], "Even Block", ""],
+[[2026, 7, 19], "Measurements and Conversions Practice, Circle Map", "Online practice: measurements and conversions"],
+[[2026, 7, 20], "Quiz 1 (U1): Sig Figs and Unit Conversions (20 min) / Intro to 1D Motion: Scalars and Vectors, Distance and Displacement, Speed and Velocity", ""],
+[[2026, 7, 21], "Shortened Day: Position-Time and Velocity-Time Graphs, Motion Sensors", "Circle Map due"],
+[[2026, 7, 24], "Lab: Position-Time Graphs of a Ball and a Coffee Filter in Free Fall", "Lab due"],
+[[2026, 7, 25], "Equations of Motion (Vovadt)", "Unit 1 HW 1"],
+[[2026, 7, 26], "More Equations of Motion (Vovadt)", ""],
+[[2026, 7, 27], "Even Block", ""],
+[[2026, 7, 28], "Quiz 2 (U1): Equations of Motion (20 min) / Free-Fall Motion", ""],
+[[2026, 7, 31], "Free-Fall Practice Problems", ""],
+[[2026, 8, 1], "Unit 1 Review Worksheet", ""],
+[[2026, 8, 2], "Quizbowl (Review Game)", ""],
+[[2026, 8, 3], "Unit 1 Test (45 min)", ""],
+[[2026, 8, 4], "No School: Admissions Day", ""],
+[[2026, 8, 7], "No School: Labor Day", ""],
+[[2026, 8, 8], "Unit 2: Intro to Vector Math", ""],
+[[2026, 8, 9], "Vector Math II", ""],
+[[2026, 8, 10], "Vector Transformations", "Unit 2 HW 1 (Vectors)"],
+[[2026, 8, 11], "Quiz (U2): Vectors (20 min) / Projectile Motion Intro", "Read Ch. 4.4"],
+[[2026, 8, 14], "Projectile Motion Problems", ""],
+[[2026, 8, 15], "Lab: Marble in a Cup", "Finish lab report"],
+[[2026, 8, 16], "Angled Projectiles: Maximum Height and Range", ""],
+[[2026, 8, 17], "Work on Unit 2 HW 2 (Projectiles)", "Unit 2 HW 2 (Projectiles)"],
+[[2026, 8, 18], "Unit 2 Review Worksheet", ""],
+[[2026, 8, 21], "No School: Floating Holiday", ""],
+[[2026, 8, 22], "Quizbowl (Review Game)", ""],
+[[2026, 8, 23], "Unit 2 Test (45 min)", ""],
+[[2026, 8, 24], "Unit 3: Dynamics I (Newton’s 1st and 2nd Laws)", ""],
+[[2026, 8, 25], "Intro to Egg Drop Project", ""],
+[[2026, 8, 28], "Dynamics II: Mass and Weight", ""],
+[[2026, 8, 29], "Dynamics II: Newton’s 3rd Law, Free-Body Diagrams", ""],
+[[2026, 8, 30], "Work on Unit 3 HW 1 (Dynamics)", "Unit 3 HW 1 (Dynamics)"],
+[[2026, 9, 1], "Quiz (U3): Newton’s Laws and Free-Body Diagrams (20 min)", ""],
+[[2026, 9, 2], "Work on Egg Drop", ""],
+[[2026, 9, 5], "Work on Egg Drop", ""],
+[[2026, 9, 6], "Forces and Motion Virtual Lab", "Virtual lab report"],
+[[2026, 9, 7], "Static Equilibrium", ""],
+[[2026, 9, 8], "Atwood’s Machine / Work on Unit 3 HW 2", "Unit 3 HW 2 (Dynamics)"],
+[[2026, 9, 9], "Work on Egg Drop / Prototype Interview (bring physical proof of concept)", ""],
+[[2026, 9, 12], "Atwood’s Machine Activity", "Activity report"],
+[[2026, 9, 13], "Quizbowl (Review Game)", "Review worksheet"],
+[[2026, 9, 14], "Unit 3 Test (45 min)", ""],
+[[2026, 9, 15], "Unit 4: Uniform Circular Motion I (Tangential Speed)", ""],
+[[2026, 9, 16], "Uniform Circular Motion II (Centripetal Force) / Test Corrections", ""],
+[[2026, 9, 19], "Circular Motion Fun Day / More Tangential Speed", ""],
+[[2026, 9, 20], "More Centripetal Force / Work on Unit 4 HW 1", "Unit 4 HW 1 (Circular Motion)"],
+[[2026, 9, 21], "Minimum Speed (Vmin) / Finish Unit 4 HW 1", ""],
+[[2026, 9, 22], "Quiz (U4): Circular Motion (20 min) / Work on Egg Drop", ""],
+[[2026, 9, 23], "Egg Drop DUE", "Egg Drop report due"],
+[[2026, 9, 26], "Gravitation", ""],
+[[2026, 9, 27], "Kepler’s Laws", "Review worksheet"],
+[[2026, 9, 28], "Unit 4 Test (45 min)", ""],
+[[2026, 9, 29], "Unit 5: Work", ""],
+[[2026, 9, 30], "Kinetic Energy, Gravitational Potential Energy, Conservation of Energy", ""],
+[[2026, 10, 2], "Pendulums", "Pendulum activity"],
+[[2026, 10, 3], "Elastic Potential Energy", "Energy worksheet"],
+[[2026, 10, 4], "Lab: Hooke’s Law", "Lab report"],
+[[2026, 10, 5], "Work Done by Friction and Drag", ""],
+[[2026, 10, 6], "Power", ""],
+[[2026, 10, 9], "OPEN", ""],
+[[2026, 10, 10], "Quiz (U5): Work, Energy and Power (20 min) / Intro to Mousetrap Car Project", ""],
+[[2026, 10, 11], "No School: Veterans’ Day", ""],
+[[2026, 10, 12], "Lab Part II: Poppers", "Review worksheet"],
+[[2026, 10, 13], "Unit 5 Review", ""],
+[[2026, 10, 16], "Quizbowl (Review Game)", ""],
+[[2026, 10, 17], "Unit 5 Test (45 min)", ""],
+[[2026, 10, 18], "Unit 6: Linear Momentum", ""],
+[[2026, 10, 19], "Collisions", ""],
+[[2026, 10, 20], "PhET Virtual Lab: Momentum and Collisions", "Virtual lab"],
+[[2026, 10, 23], "No School: Thanksgiving Break", ""],
+[[2026, 10, 24], "No School: Thanksgiving Break", ""],
+[[2026, 10, 25], "No School: Thanksgiving Break", ""],
+[[2026, 10, 26], "No School: Thanksgiving Break", ""],
+[[2026, 10, 27], "No School: Thanksgiving Break", ""],
+[[2026, 10, 30], "Work on Mousetrap Car", ""],
+[[2026, 11, 1], "Collisions II", "Unit 6 HW 1 (Momentum)"],
+[[2026, 11, 2], "Quiz (U6): Momentum and Collisions (20 min)", ""],
+[[2026, 11, 3], "Center of Mass, Torque, Angular Momentum", ""],
+[[2026, 11, 4], "Unit 6 Review / Work on Mousetrap Car", "Review worksheet"],
+[[2026, 11, 7], "Unit 6 Review / Work on Mousetrap Car", "Review worksheet"],
+[[2026, 11, 8], "Unit 6 Test (45 min)", ""],
+[[2026, 11, 9], "Work on Mousetrap Car", ""],
+[[2026, 11, 10], "Work on Mousetrap Car", ""],
+[[2026, 11, 11], "Mousetrap Car DUE", ""],
+[[2026, 11, 14], "Finals Review", ""],
+[[2026, 11, 15], "Finals Review", ""],
+[[2026, 11, 16], "Minimum Day: Final 3&4", ""],
+[[2026, 11, 17], "Minimum Day: Final 2&5", ""],
+[[2026, 11, 18], "Minimum Day: Final 1&6", ""],
+[[2026, 11, 21], "No School: Winter Break", ""],
+[[2026, 11, 22], "No School: Winter Break", ""],
+[[2026, 11, 23], "No School: Winter Break", ""],
+[[2026, 11, 24], "No School: Winter Break", ""],
+[[2026, 11, 25], "No School: Winter Break", ""],
+[[2026, 11, 28], "No School: Winter Break", ""],
+[[2026, 11, 29], "No School: Winter Break", ""],
+[[2026, 11, 30], "No School: Winter Break", ""],
+[[2026, 11, 31], "No School: Winter Break", ""],
+[[2027, 0, 1], "No School: Winter Break", ""],
+[[2027, 0, 4], "No School: Winter Break", ""],
+[[2027, 0, 5], "No School: Winter Break", ""],
+[[2027, 0, 6], "No School: Winter Break", ""],
+[[2027, 0, 7], "No School: Winter Break", ""],
+[[2027, 0, 8], "No School: Winter Break", ""],
+[[2027, 0, 11], "PD Day (pupil free)", ""],
+[[2027, 0, 12], "Unit 7: Springs Review, Simple Harmonic Motion (Springs and Pendulums)", "Read Ch. 13"],
+[[2027, 0, 13], "Lab: Hooke’s Law (Spring Constant and Period)", "Finish lab calculations"],
+[[2027, 0, 14], "Lab: Period of a Pendulum", "Finish lab calculations"],
+[[2027, 0, 15], "Lab Checks (online, both labs), Start Mini Lab Reports", "Mini Lab Report due 1/20"],
+[[2027, 0, 18], "No School: Dr. Martin L. King Birthday", ""],
+[[2027, 0, 19], "SHM II Notes", "Homework Game: Restart the Clock (SHM), due 1/21"],
+[[2027, 0, 20], "SHM Practice Problems (Extra Practice 1-12) / Mini Lab Report DUE", "Finish practice problems"],
+[[2027, 0, 21], "SHM Waves, Properties of Waves I", "Study for Quiz 1"],
+[[2027, 0, 22], "Quiz 1 (U7): SHM (20 min) / Transverse Waves, Slinky Wave", ""],
+[[2027, 0, 25], "Properties of Waves II, Reflections and Boundaries", "Extra Practice 13-19"],
+[[2027, 0, 26], "Superposition, Superposition Activity", "Homework Game: Light the Harbor (Waves), due 1/28"],
+[[2027, 0, 27], "Standing Waves, Wave Demos", "Study for Quiz 2"],
+[[2027, 0, 28], "Quiz 2 (U7): Waves (20 min) / Review", "U7 Study Guide"],
+[[2027, 0, 29], "Quizbowl (Kahoot)", "Finish U7 Study Guide, study for test"],
+[[2027, 1, 1], "Unit 7 Test (45 min)", ""],
+[[2027, 1, 2], "Unit 8: Sound Waves", "Read Ch. 14"],
+[[2027, 1, 3], "Intensity, Decibels and Beats", "Homework Game: Light the Stage (Sound), due 2/5"],
+[[2027, 1, 4], "Sound & Harmonics", ""],
+[[2027, 1, 5], "Doppler & Resonance", ""],
+[[2027, 1, 8], "Music Lab Day 1 (Project), Gummy Bear Wave", "Work on Music Lab, rough draft due tomorrow (2/9)"],
+[[2027, 1, 9], "Lab: Speed of Sound", "Finish lab calculations. Lab Check (online) due 2/10"],
+[[2027, 1, 10], "Music Lab Day 2, Peer Review", "Finish Music"],
+[[2027, 1, 11], "Quiz (U8): Sound (20 min) / 2D Waves", "Homework Game: Wake the Organ (Harmonics), due 2/16"],
+[[2027, 1, 12], "Sound & Harmonics II, Problem Solving", "Extra Practice 15-18"],
+[[2027, 1, 15], "No School: Presidents' Day", ""],
+[[2027, 1, 16], "Study Guide / Music Project DUE", "U8 Study Guide, U8 Extra Practice"],
+[[2027, 1, 17], "Quizbowl (Kahoot)", "Finish U8 Study Guide, study for test"],
+[[2027, 1, 18], "Unit 8 Test (45 min)", ""],
+[[2027, 1, 19], "Unit 9: Cosmos S1E5, Intro to Light", ""],
+[[2027, 1, 22], "Characteristics of Light, Wave Activity", "Read Ch. 15, finish Wave Activity"],
+[[2027, 1, 23], "Characteristics of Light (cont.)", ""],
+[[2027, 1, 24], "Color", "Read Ch. 16.1, 17.1-17.2, 18.3-18.4. Homework Game: Color the Window (Light), due 2/26"],
+[[2027, 1, 25], "Reflection Geometry", "Study for Quiz 1 (2/26)"],
+[[2027, 1, 26], "Quiz 1 (U9): Light and Color (20 min) / Polarization", ""],
+[[2027, 2, 1], "Index of Refraction, Lab: Reflection", "Finish Reflection Lab"],
+[[2027, 2, 2], "Snell's Law", "Homework Game: Raise the Rainbow (Refraction), due 3/5"],
+[[2027, 2, 3], "Total Internal Reflection", "Extra Practice 14-21"],
+[[2027, 2, 4], "Lab: Refraction", "Finish lab calculations. Lab Check (online) due 3/8"],
+[[2027, 2, 5], "Quiz 2 (U9): Refraction (20 min) / Mirages & Rainbows", "Create your own rainbow! Photo due 3/8"],
+[[2027, 2, 8], "Optics, Study Guide", "U9 Study Guide"],
+[[2027, 2, 9], "Quizbowl (Kahoot)", "Finish U9 Study Guide, study for test"],
+[[2027, 2, 10], "Unit 9 Test (45 min)", ""],
+[[2027, 2, 11], "Behind the Curve Documentary, Part 1", "Read Ch. 19"],
+[[2027, 2, 12], "Behind the Curve Documentary, Part 2", ""],
+[[2027, 2, 15], "Unit 10: Make Flippy, Flippy #1", "Design Flippy Cover"],
+[[2027, 2, 16], "Electric Charge", "Flippy Cover Due"],
+[[2027, 2, 17], "Charging, Discharging, Neutralization, and Polarization", "Extra Practice 1-7"],
+[[2027, 2, 18], "Vector Review", "Study for Quiz 1 (3/19)"],
+[[2027, 2, 19], "Quiz 1 (U10): Electric Charge and Vectors (20 min) / Vector Practice", ""],
+[[2027, 2, 22], "No School: Spring Break", ""],
+[[2027, 2, 23], "No School: Spring Break", ""],
+[[2027, 2, 24], "No School: Spring Break", ""],
+[[2027, 2, 25], "No School: Spring Break", ""],
+[[2027, 2, 26], "No School: Spring Break", ""],
+[[2027, 2, 29], "No School: Farm Workers' Day Observed", ""],
+[[2027, 2, 30], "Electric Force, Flippy #2, Balloon Lab", "Finish Balloon Lab. Homework Game: Wake the Storm (Charge and Force), due 4/1"],
+[[2027, 2, 31], "Electric Force II", "Extra Practice 10-14, study for Quiz 2 (4/1)"],
+[[2027, 3, 1], "Quiz 2 (U10): Electric Force (20 min) / Electric Field, Flippy #3, Field Drawings", "Finish Field Drawings"],
+[[2027, 3, 2], "PhET Activities: John Travoltage, Electric Field Hockey", "Field Drawings Due, finish PhET Lab. Lab Check (online) due 4/5"],
+[[2027, 3, 5], "Electric Potential, Flippy #4", "Extra Practice 20-23"],
+[[2027, 3, 6], "Odd Block (91 min): Electric Potential (cont.), Flippy #5", "U10 Study Guide. Homework Game: Light the Globes (Fields and Potential), due 4/8"],
+[[2027, 3, 7], "Quizbowl (Kahoot)", "Finish U10 Study Guide, study for test"],
+[[2027, 3, 8], "Even Block (Testing Week 1)", ""],
+[[2027, 3, 9], "Unit 10 Test (45 min)", ""],
+[[2027, 3, 12], "Odd Block (126 min): Unit 11: Intro to Electric Shoebox Project", "Brainstorm ideas for your shoebox scene"],
+[[2027, 3, 13], "Even Block (Testing Week 2)", ""],
+[[2027, 3, 14], "Shoebox Planning Day (page 2 of the project sheet)", "Gather materials for your shoebox"],
+[[2027, 3, 15], "Odd Block (126 min): Current and Resistance, Flippy #6", "Finish Flippy #6"],
+[[2027, 3, 16], "Even Block (Testing Week 2)", ""],
+[[2027, 3, 19], "Series and Parallel Circuits", "Flippy #7, top drawing"],
+[[2027, 3, 20], "Power, Flippy #7, Lab 1: Series Circuit", "Finish Lab 1. Homework Game: String Lights (Current and Circuits), due 4/22"],
+[[2027, 3, 21], "Lab 2: Parallel Circuits", "Finish Lab 2 and String Lights"],
+[[2027, 3, 22], "Finish Labs 1 and 2", "Labs 1 and 2 due tomorrow (4/23), study for Quiz 1"],
+[[2027, 3, 23], "Quiz 1 (U11): Current and Series Circuits (20 min) / More Parallel Circuits", "Decorate your shoebox (due 4/27)"],
+[[2027, 3, 26], "Brightness and Power", "Bring your decorated shoebox tomorrow"],
+[[2027, 3, 27], "Work on Project: lights and power source (bring shoebox with decorative elements complete), LEDs", "Test your lights at home"],
+[[2027, 3, 28], "Combination Circuits", "Homework Game: Power the City (Combination Circuits), due 4/30"],
+[[2027, 3, 29], "Lab 3: Combination Circuits", "Finish Lab 3 and Power the City"],
+[[2027, 3, 30], "Quiz 2 (U11): Parallel and Combination Circuits (20 min) / Review", "Lab Check: Circuits Labs and Shoebox, due 5/3. Extra Practice"],
+[[2027, 4, 3], "Quizbowl (Kahoot)", "Finish U11 Study Guide, study for test"],
+[[2027, 4, 4], "Work on Shoebox", "Flippy due at start of class tomorrow (5/5)"],
+[[2027, 4, 5], "Unit 11 Test (45 min)", "Flippy DUE at start of class. Finish shoebox, report and video (due 5/6)"],
+[[2027, 4, 6], "Electric Shoebox DUE, Gallery Walk", ""],
+[[2027, 4, 7], "Electric Boy (Cosmos)", "Start saving a 2 L soda bottle for the rocket"],
+[[2027, 4, 10], "Unit 12: Magnetic Fields, RHR #1", "Extra Practice 1-5"],
+[[2027, 4, 11], "Magnetic Force, RHR #2 and #3", "Homework Game: Paint the Aurora (Magnetic Fields and Forces), due 5/13"],
+[[2027, 4, 12], "Charges in Circles, Magnetic Cube Activity", "Finish cube and Paint the Aurora"],
+[[2027, 4, 13], "Induction, Faraday's Law, Lenz's Law", "Study for quiz"],
+[[2027, 4, 14], "Quiz (U12): Magnetic Fields and Forces (20 min) / Rocket Project: mission and teams", "Rocket ideas, bring a bottle by 5/18"],
+[[2027, 4, 17], "Generators, Motors, Transformers", "Homework Game: Spin the Wind Farm (Induction), due 5/19"],
+[[2027, 4, 18], "Rocket Science, Design Plan, Build Day 1, Afterschool Launch", "U12 Study Guide"],
+[[2027, 4, 19], "Quizbowl (Kahoot)", "Finish U12 Study Guide, study for test"],
+[[2027, 4, 20], "Unit 12 Test (25 min) / Rocket Build Day 2, Afterschool Launch", "Bring rocket supplies"],
+[[2027, 4, 21], "Rocket Build Day 3, Swing Test", "Finish your rocket, plan one change"],
+[[2027, 4, 24], "Redesign and Rebuild", "Get your rocket ready for the final launch"],
+[[2027, 4, 25], "Rocket Launch Day: 50 m Goal", "Final Study Guide"],
+[[2027, 4, 26], "Finish All Assignments, Study for Final", "Final Study Guide. Lab Check: Bottle Rockets, due 5/28"],
+[[2027, 4, 27], "Minimum Day: Final 3&4", "Final Study Guide. Lab Check due tomorrow (5/28)"],
+[[2027, 4, 28], "Minimum Day: Final 2&5", "Finish Final Study Guide, study for the final (100 min, both semesters)"],
+[[2027, 4, 31], "No School: Memorial Day", ""],
+[[2027, 5, 1], "Minimum Day: Final 1&6", ""],
+[[2027, 5, 2], "Minimum Day: All Classes", ""],
+[[2027, 5, 3], "Minimum Day: All Classes (Grad Rehearsal?)", ""]
+];
+const DAY = 864e5, D = (y, m, d) => new Date(y, m, d), box = document.getElementById('box');
+const esc = t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const MON = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'], DOW = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+const today = () => { const q = /^(\d{4})-(\d+)-(\d+)$/.exec(Q.get('today') || ''); if (q) return D(+q[1], q[2] - 1, +q[3]); const p = Object.fromEntries(new Intl.DateTimeFormat('en-US', { timeZone: 'America/Los_Angeles', year: 'numeric', month: 'numeric', day: 'numeric' }).formatToParts(new Date()).map(x => [x.type, +x.value])); return D(p.year, p.month - 1, p.day); };
+function ask(tab) {
+  return new Promise((ok, no) => {
+    const cb = 'cal' + Math.random().toString(36).slice(2), s = document.createElement('script'), end = f => v => { clearTimeout(t); s.remove(); setTimeout(() => delete window[cb], 0); f(v); }, t = setTimeout(end(no), 15000);
+    window[cb] = r => r && r.status !== 'error' && r.table ? end(ok)(r.table) : end(no)();
+    s.onerror = end(no);
+    s.src = `https://docs.google.com/spreadsheets/d/${SHEET}/gviz/tq?tqx=out:json;responseHandler:${cb}&headers=1&sheet=${encodeURIComponent(tab)}&t=${Date.now()}`;
+    document.head.append(s);
+  });
+}
+function toDate(c) { if (!c || c.v == null) return null; let m = /^Date\((\d+),(\d+),(\d+)/.exec(c.v); if (m) return D(+m[1], +m[2], +m[3]); m = /^\s*(\d{1,2})[\/-](\d{1,2})[\/-](\d{2,4})/.exec(c.f || c.v); return m ? D(+m[3] < 100 ? 2000 + +m[3] : +m[3], m[1] - 1, +m[2]) : null; }
+function read(tb) {
+  const col = {}, out = []; tb.cols.forEach((c, i) => { const l = (c.label || '').trim().toLowerCase().replace(':', ''); if (l && !(l in col)) col[l] = i; });
+  const g = (r, ...n) => { for (const x of n) if (x in col) { const c = r.c[col[x]]; if (c && c.v != null) return String(c.f != null && typeof c.v !== 'string' ? c.f : c.v).trim(); } return ''; };
+  if (!('date' in col)) return out;
+  tb.rows.forEach(r => { const d = toDate(r.c[col.date]); if (d && d.getDay() % 6) out.push({ d, cw: g(r, 'cw', 'classwork'), hw: g(r, 'hw', 'homework'), unit: parseInt(g(r, 'unit').replace(/\D+/, ''), 10) || 0 }); });
+  return out;
+}
+const clean = t => t.replace(/^(Odd Block(?: \(\d+ min\))?|Minimum Day|Shortened Day):\s*/i, '');
+const off = x => !x.cw || /^(no school|pd day|even block)\b/i.test(x.cw);
+const isTest = t => /\btest\b/i.test(t) && !/practice test|test corrections|testing|swing test|test (runs|launch)/i.test(t);
+const isFinal = t => /^finals?\b/i.test(clean(t));
+const unitOf = t => { const m = /^Unit (\d+):/i.exec(clean(t)); return m ? +m[1] : 0; };
+const mine = t => { const m = /^finals?:?\s*(?:periods?\s*)?(\d)\s*(?:&|and)\s*(\d)/i.exec(clean(t)); return m ? [m[1], m[2]] : null; };
+/* the finals days of one semester: from the first review day to the last final */
+function finals(L) {
+  const S = L.filter(x => (x.d.getMonth() > 6) === (FINAL === 'fall'));
+  let i = S.findIndex(x => /finals? review|study for (the )?final/i.test(x.cw) || isFinal(x.cw)), j = S.length - 1;
+  if (i < 0) return []; while (j > i && !isFinal(S[j].cw)) j--; return S.slice(i, j + 1);
+}
+function facts(L) {
+  const x = finals(L).find(x => (mine(x.cw) || []).includes(String(PERIOD))), t = today(), n = x ? Math.round((x.d - t) / DAY) : 0;
+  const when = !x ? 'The date is not on the calendar yet' : n > 1 ? n + ' days to go' : n === 1 ? 'Tomorrow' : n === 0 ? 'Today' : 'This final is over';
+  const T = [[x ? DOW[x.d.getDay()] + ', ' + MON[x.d.getMonth()].slice(0, 3) + ' ' + x.d.getDate() : 'Soon', 'Period ' + PERIOD + ' final', when], ...FACT_TILES];
+  const h = '<div class="facts">' + T.map((f, i) => `<div class="f f${i}"><b>${esc(f[0])}</b><strong>${esc(f[1])}</strong><span>${esc(f[2])}</span></div>`).join('') + '</div>';
+  if (box.dataset.h !== h) { box.dataset.h = h; box.innerHTML = h; } fit();
+}
+function pick(L, u) {
+  if (FINAL) return finals(L);
+  const own = L.filter(x => x.unit === u); if (own.length) return L.filter(x => x.d >= own[0].d && x.d <= own[own.length - 1].d && (!x.unit || x.unit === u));
+  const i = L.findIndex(x => unitOf(x.cw) === u); if (i < 0) return [];
+  let j = i + 1; while (j < L.length && !unitOf(L[j].cw) && !isFinal(L[j].cw)) j++;
+  const R = L.slice(i, j); while (R.length && off(R[R.length - 1])) R.pop(); return R;
+}
+const link = t => esc(t).replace(/https?:\/\/[^\s,;]+[^\s,;.)]/g, u => `<a href="${u}" target="_blank" rel="noopener">${u.replace(/^https?:\/\/(www\.)?/, '').split(/[\/?#]/)[0]}</a>`);
+const tagOf = t => /^final\b/i.test(t) ? 'Final' : isTest(t) ? 'Test' : /\bquiz\b/i.test(t) && !/quiz ?bowl/i.test(t) ? 'Quiz' : /quiz ?bowl/i.test(t) ? 'Game' : /\bDUE\b/.test(t) ? 'Due' : /\blabs?\b(?! report| check)/i.test(t) && !/analysis|virtual|lab check/i.test(t) ? 'Lab' : '';
+/* splits a calendar cell into a small note ("Odd block, 91 minutes") and the lesson */
+function parts(t) {
+  let m, note = '';
+  if (m = /^Odd Block(?: \((\d+) min\))?:\s*/i.exec(t)) note = 'Odd block' + (m[1] ? ', ' + m[1] + ' minutes' : ''); else if (/^Minimum Day:/i.test(t)) note = 'Minimum day'; else if (/^Shortened Day:/i.test(t)) note = 'Shortened day';
+  return [note, clean(t).replace(/^Unit \d+:\s*/i, '').split(/\s*\/\s+/).filter(Boolean)];
+}
+const offText = t => /^even block/i.test(t) ? 'No Period 1 today (even block)' : /^pd day/i.test(t) ? 'No school: staff training day' : t.replace(/^No School:\s*/i, 'No school: ') || 'No class';
+const long = d => MON[d.getMonth()] + ' ' + d.getDate();
+function draw(L, saved) {
+  if (FINAL && FACTS) return facts(L);
+  const R = pick(L, UNIT), t = today(); let h;
+  if (!R.length) h = `<p class="msg">${UNIT || FINAL ? `The ${UNIT ? 'Unit ' + UNIT : FINAL + ' final'} schedule isn’t on the calendar yet.` : 'Add a unit number to the address, such as hp-unit.html?unit=7.'}</p>`;
+  else {
+    const n = R.filter(x => !off(x)).length;
+    h = `<div class="top"><b>${long(R[0].d)} to ${long(R[R.length - 1].d)}</b>${FINAL ? '' : `<span>${n} class days</span>`}${saved && SHEET ? '<span>Saved copy, the live calendar isn’t loading.</span>' : ''}</div><table><thead><tr><th class="d">Date</th><th>In class</th><th class="h">Homework</th></tr></thead><tbody>` + R.map(x => {
+      const now = +x.d === +t, o = off(x), date = `<td class="d"><b>${DOW[x.d.getDay()]} ${x.d.getMonth() + 1}/${x.d.getDate()}</b>${now ? '<span>Today</span>' : ''}</td>`;
+      if (o) return `<tr class="off${now ? ' now' : ''}"${now ? ' aria-current="date"' : ''}>${date}<td>${esc(offText(x.cw))}</td><td class="h">${x.hw ? link(x.hw) : ''}</td></tr>`;
+      const fp = FINAL && mine(x.cw);
+      if (fp) { const me = fp.includes(String(PERIOD)); return `<tr class="${me ? 'big' : 'off'}${now ? ' now' : ''}"${now ? ' aria-current="date"' : ''}>${date}<td>${me ? `<div class="note">Minimum day</div><div class="p"><strong>Your final, Period ${PERIOD}</strong><span class="tag Final">Final</span></div>` : `No Period ${PERIOD} today (finals for Periods ${fp.join(' and ')})`}</td><td class="h">${x.hw ? link(x.hw) : ''}</td></tr>`; }
+      const [note, P] = parts(x.cw);
+      return `<tr${now ? ' class="now" aria-current="date"' : ''}>${date}<td>${note ? `<div class="note">${note}</div>` : ''}${P.map(p => { const g = tagOf(p); return `<div class="p">${link(p)}${g ? `<span class="tag ${g}">${g}</span>` : ''}</div>`; }).join('')}</td><td class="h">${x.hw ? link(x.hw) : ''}</td></tr>`;
+    }).join('') + '</tbody></table>';
+  }
+  if (box.dataset.h !== h) { box.dataset.h = h; box.innerHTML = h; } fit();
+}
+let ready = false;
+async function load() {
+  let got = [];
+  if (SHEET) (await Promise.allSettled(TABS.map(ask))).forEach(x => { if (x.status === 'fulfilled') got.push(...read(x.value)); });
+  const live = got.length > 0; if (!live) { if (ready) return; got = SAVED.map(r => ({ d: D(...r[0]), cw: r[1], hw: r[2], unit: 0 })); }
+  ready = true; draw(got.filter(x => x.cw || x.hw).sort((a, b) => a.d - b.d), !live);
+}
+/* tells Canvas how tall the table is, so there is no inner scroll bar */
+let last = 0;
+function fit() { const h = Math.ceil(box.getBoundingClientRect().height) + 4; if (h !== last && parent !== window) { last = h; parent.postMessage(JSON.stringify({ subject: 'lti.frameResize', height: h }), '*'); } }
+new ResizeObserver(fit).observe(box); addEventListener('load', () => { last = 0; fit(); setTimeout(() => { last = 0; fit(); }, 1500); });
+load(); setInterval(load, REFRESH_MINUTES * 6e4); document.addEventListener('visibilitychange', () => { if (!document.hidden) load(); });
+</script>
+</body>
+</html>
