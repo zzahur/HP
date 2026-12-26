@@ -24,6 +24,12 @@ td{padding:9px 12px;vertical-align:top;border-bottom:1px solid var(--line);overf
 .p+.p,.p+.due,.due+.due{margin-top:4px}.note{font-size:14px;color:var(--mute);font-weight:700}
 .tag{display:inline-block;margin-left:8px;padding:1px 8px;font-size:13px;font-weight:800;color:#fff;background:var(--blue)}.tag.Test,.tag.Final{background:var(--navy)}.tag.Lab{background:#1b6fa8}.tag.Game,.tag.Due{background:#102a6e}
 a{color:var(--blue);font-weight:700;text-underline-offset:2px}
+.big td{background:#dfeafc}.big strong{color:var(--deep);font-weight:800}
+.facts{display:grid;grid-template-columns:1.4fr 1fr 1fr 1fr;background:var(--navy);color:#fff}
+.f{padding:18px 16px 20px 18px;border-top:5px solid #3f9ad4;min-width:0}.f0{border-top-color:#e0a514}.f+.f{border-left:1px solid #24376f}
+.f b{display:block;font-size:36px;line-height:1.1;font-weight:400;letter-spacing:-.5px;white-space:nowrap}
+.f strong{display:block;font-size:17px;margin-top:8px}.f span{display:block;font-size:14.5px;line-height:1.35;color:#c6d0ec;margin-top:2px}
+@media(max-width:640px){.facts{grid-template-columns:1fr 1fr}.f b{font-size:28px}.f2{border-left:0!important}.f1,.f0{border-bottom:0}}
 .msg{padding:18px;background:#eef2f8;color:var(--ink)}
 @media(max-width:560px){table,tbody,tr,td{display:block;width:auto}thead{position:absolute;left:-9999px}tr{border-bottom:1px solid var(--line);padding:0}td{border:0;padding:3px 12px}td.d,td.h{width:auto}td.d{padding-top:11px}.off td.h{display:none}.off td{padding-bottom:10px}.off td.d{padding-bottom:0}td.d span{display:inline;margin-left:8px}td:last-child{padding-bottom:12px}td.h:not(:empty)::before{content:"Homework";display:block;font-size:14px;font-weight:800;color:var(--deep);margin-top:4px}}
 </style>
@@ -40,6 +46,9 @@ const SHEET = (String(window.SHEET_LINK || '').match(/\/d\/([\w-]{20,})/) || [])
 const TABS = ['HP Fall Calendar', 'HP Spring Calendar'];
 const REFRESH_MINUTES = 5;
 const Q = new URLSearchParams(location.search), UNIT = parseInt(Q.get('unit'), 10) || 0;
+/* hp-unit.html?unit=fall and ?unit=spring show the finals days. Add &show=facts for the row of key facts. */
+const FINAL = /^(fall|spring)$/i.test(Q.get('unit') || '') ? Q.get('unit').toLowerCase() : '', FACTS = Q.get('show') === 'facts';
+const PERIOD = 1, FACT_TILES = [['50', 'questions', 'On Canvas, in LockDown Browser'], ['100', 'minutes', 'About 2 minutes a question'], ['200', 'points', 'In the Tests group']];
 /* A saved copy of the 2026-27 calendar. It shows only when the Sheet can't be reached. */
 const SAVED = [
 [[2026, 7, 10], "Unit 1: Course Intro, Safety, Paper Bridge Icebreaker", "Sign syllabus"],
@@ -283,7 +292,22 @@ const off = x => !x.cw || /^(no school|pd day|even block)\b/i.test(x.cw);
 const isTest = t => /\btest\b/i.test(t) && !/practice test|test corrections|testing|swing test|test (runs|launch)/i.test(t);
 const isFinal = t => /^finals?\b/i.test(clean(t));
 const unitOf = t => { const m = /^Unit (\d+):/i.exec(clean(t)); return m ? +m[1] : 0; };
+const mine = t => { const m = /^finals?:?\s*(?:periods?\s*)?(\d)\s*(?:&|and)\s*(\d)/i.exec(clean(t)); return m ? [m[1], m[2]] : null; };
+/* the finals days of one semester: from the first review day to the last final */
+function finals(L) {
+  const S = L.filter(x => (x.d.getMonth() > 6) === (FINAL === 'fall'));
+  let i = S.findIndex(x => /finals? review|study for (the )?final/i.test(x.cw) || isFinal(x.cw)), j = S.length - 1;
+  if (i < 0) return []; while (j > i && !isFinal(S[j].cw)) j--; return S.slice(i, j + 1);
+}
+function facts(L) {
+  const x = finals(L).find(x => (mine(x.cw) || []).includes(String(PERIOD))), t = today(), n = x ? Math.round((x.d - t) / DAY) : 0;
+  const when = !x ? 'The date is not on the calendar yet' : n > 1 ? n + ' days to go' : n === 1 ? 'Tomorrow' : n === 0 ? 'Today' : 'This final is over';
+  const T = [[x ? DOW[x.d.getDay()] + ', ' + MON[x.d.getMonth()].slice(0, 3) + ' ' + x.d.getDate() : 'Soon', 'Period ' + PERIOD + ' final', when], ...FACT_TILES];
+  const h = '<div class="facts">' + T.map((f, i) => `<div class="f f${i}"><b>${esc(f[0])}</b><strong>${esc(f[1])}</strong><span>${esc(f[2])}</span></div>`).join('') + '</div>';
+  if (box.dataset.h !== h) { box.dataset.h = h; box.innerHTML = h; } fit();
+}
 function pick(L, u) {
+  if (FINAL) return finals(L);
   const own = L.filter(x => x.unit === u); if (own.length) return L.filter(x => x.d >= own[0].d && x.d <= own[own.length - 1].d && (!x.unit || x.unit === u));
   const i = L.findIndex(x => unitOf(x.cw) === u); if (i < 0) return [];
   let j = i + 1; while (j < L.length && !unitOf(L[j].cw) && !isFinal(L[j].cw)) j++;
@@ -300,13 +324,16 @@ function parts(t) {
 const offText = t => /^even block/i.test(t) ? 'No Period 1 today (even block)' : /^pd day/i.test(t) ? 'No school: staff training day' : t.replace(/^No School:\s*/i, 'No school: ') || 'No class';
 const long = d => MON[d.getMonth()] + ' ' + d.getDate();
 function draw(L, saved) {
+  if (FINAL && FACTS) return facts(L);
   const R = pick(L, UNIT), t = today(); let h;
-  if (!R.length) h = `<p class="msg">${UNIT ? `The Unit ${UNIT} schedule isn’t on the calendar yet.` : 'Add a unit number to the address, such as hp-unit.html?unit=7.'}</p>`;
+  if (!R.length) h = `<p class="msg">${UNIT || FINAL ? `The ${UNIT ? 'Unit ' + UNIT : FINAL + ' final'} schedule isn’t on the calendar yet.` : 'Add a unit number to the address, such as hp-unit.html?unit=7.'}</p>`;
   else {
     const n = R.filter(x => !off(x)).length;
-    h = `<div class="top"><b>${long(R[0].d)} to ${long(R[R.length - 1].d)}</b><span>${n} class days</span>${saved && SHEET ? '<span>Saved copy, the live calendar isn’t loading.</span>' : ''}</div><table><thead><tr><th class="d">Date</th><th>In class</th><th class="h">Homework</th></tr></thead><tbody>` + R.map(x => {
+    h = `<div class="top"><b>${long(R[0].d)} to ${long(R[R.length - 1].d)}</b>${FINAL ? '' : `<span>${n} class days</span>`}${saved && SHEET ? '<span>Saved copy, the live calendar isn’t loading.</span>' : ''}</div><table><thead><tr><th class="d">Date</th><th>In class</th><th class="h">Homework</th></tr></thead><tbody>` + R.map(x => {
       const now = +x.d === +t, o = off(x), date = `<td class="d"><b>${DOW[x.d.getDay()]} ${x.d.getMonth() + 1}/${x.d.getDate()}</b>${now ? '<span>Today</span>' : ''}</td>`;
       if (o) return `<tr class="off${now ? ' now' : ''}"${now ? ' aria-current="date"' : ''}>${date}<td>${esc(offText(x.cw))}</td><td class="h">${x.hw ? link(x.hw) : ''}</td></tr>`;
+      const fp = FINAL && mine(x.cw);
+      if (fp) { const me = fp.includes(String(PERIOD)); return `<tr class="${me ? 'big' : 'off'}${now ? ' now' : ''}"${now ? ' aria-current="date"' : ''}>${date}<td>${me ? `<div class="note">Minimum day</div><div class="p"><strong>Your final, Period ${PERIOD}</strong><span class="tag Final">Final</span></div>` : `No Period ${PERIOD} today (finals for Periods ${fp.join(' and ')})`}</td><td class="h">${x.hw ? link(x.hw) : ''}</td></tr>`; }
       const [note, P] = parts(x.cw);
       return `<tr${now ? ' class="now" aria-current="date"' : ''}>${date}<td>${note ? `<div class="note">${note}</div>` : ''}${P.map(p => { const g = tagOf(p); return `<div class="p">${link(p)}${g ? `<span class="tag ${g}">${g}</span>` : ''}</div>`; }).join('')}</td><td class="h">${x.hw ? link(x.hw) : ''}</td></tr>`;
     }).join('') + '</tbody></table>';
